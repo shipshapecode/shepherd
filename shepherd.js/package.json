@@ -114,7 +114,7 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.15.0",
     "eslint-plugin-cypress": "^7.0.4",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
     "http-server": "^14.1.1",
     "jsdom": "^31.0.1",
