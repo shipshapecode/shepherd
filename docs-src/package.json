@@ -21,7 +21,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@flydotio/dockerfile": "^0.7.15",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "typedoc": "^0.28.20",
     "typedoc-plugin-markdown": "^4.14.1",
     "typescript": "^6.0.3"
