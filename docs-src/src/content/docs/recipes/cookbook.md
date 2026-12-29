@@ -100,6 +100,79 @@ A step flips to the opposite side when `attachTo.on` would not fit. Set
 `positionOptions: { flip: false }` to keep the side you chose, for example when
 the opposite side would cover something the user needs to see.
 
+### Framework components as step content
+
+`text` accepts an `HTMLElement`, or a function that returns one. Shepherd
+appends the element as it is instead of turning it into HTML, so a component
+mounted on a detached node keeps its state and its event handlers. Mount the
+component in the function and return the node:
+
+```javascript
+import { createApp } from 'vue';
+import StepCard from './StepCard.vue';
+
+let app;
+
+function unmountCard() {
+  app?.unmount();
+  app = undefined;
+}
+
+tour.addStep({
+  label: 'Your dashboard',
+  text() {
+    unmountCard();
+    const el = document.createElement('div');
+    app = createApp(StepCard, { stepId: this.id });
+    app.mount(el);
+    return el;
+  },
+  when: {
+    hide: unmountCard,
+    destroy: unmountCard
+  }
+});
+```
+
+The step has no `title` here, so `label` gives the dialog its accessible name.
+
+React works the same way. Keep the root, and render with `flushSync` so that the
+controls exist before Shepherd collects the step's focusable elements:
+`root = createRoot(el); flushSync(() => root.render(<StepCard />));`, and
+`root.unmount()` to clean up. Svelte 5 returns the component from `mount`:
+`card = mount(StepCard, { target: el });`, and `unmount(card)` to clean up.
+Controls that a component adds after the step is built are not part of the
+step's focus cycle.
+
+The function runs each time the step is shown, because the step's element is
+built again on every show. Unmount in `when.hide` so that each show starts with
+a fresh component. Completing or cancelling the tour destroys its steps without
+firing `hide`, so unmount in `when.destroy` too. `updateStepOptions()` on an open
+step rebuilds the element without firing `hide`, which is why `text()` unmounts
+any earlier component first.
+
+Shepherd's own markup around the content is optional. A step without `title`
+and without `cancelIcon` has no header, an empty `buttons` array leaves out the
+footer, and `arrow: false` drops the arrow. With all three off, the component
+fills the whole step.
+
+### Adding to a step's DOM in `when.show`
+
+A step's element is removed and built again every time the step is shown, so
+anything added to it once, outside the step, is gone after the next show. Add
+custom markup, such as the progress indicators below, in `when.show`, which
+runs after each new element is in the page. Three points matter there:
+
+- Inside `when` handlers, `this` is the step. Write `show() { ... }` or
+  `show: function () { ... }`. An arrow function has no such `this`, so
+  `this.getElement()` fails in it.
+- A step's own `when` replaces `defaultStepOptions.when` as a whole. The two are
+  not merged, so a step that sets `when` must repeat any default handler it
+  still needs.
+- Look elements up with `this.getElement().querySelector(...)`, not
+  `document.querySelector(...)`. Hidden steps stay in the page, so a document
+  query can return the same element from an earlier step.
+
 ### Progress Indicator
 
 Using the already exposed API, you could add a progress indicator of your choosing
