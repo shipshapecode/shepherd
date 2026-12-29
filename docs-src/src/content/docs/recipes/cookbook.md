@@ -113,29 +113,43 @@ import StepCard from './StepCard.vue';
 
 let app;
 
+function unmountCard() {
+  app?.unmount();
+  app = undefined;
+}
+
 tour.addStep({
+  label: 'Your dashboard',
   text() {
+    unmountCard();
     const el = document.createElement('div');
     app = createApp(StepCard, { stepId: this.id });
     app.mount(el);
     return el;
   },
   when: {
-    hide() {
-      app?.unmount();
-      app = undefined;
-    }
+    hide: unmountCard,
+    destroy: unmountCard
   }
 });
 ```
 
-React works the same way with `createRoot(el).render(<StepCard />)` and
-`root.unmount()`, and Svelte with `mount(StepCard, { target: el })` and
-`unmount()`.
+The step has no `title` here, so `label` gives the dialog its accessible name.
+
+React works the same way. Keep the root, and render with `flushSync` so that the
+controls exist before Shepherd collects the step's focusable elements:
+`root = createRoot(el); flushSync(() => root.render(<StepCard />));`, and
+`root.unmount()` to clean up. Svelte 5 returns the component from `mount`:
+`card = mount(StepCard, { target: el });`, and `unmount(card)` to clean up.
+Controls that a component adds after the step is built are not part of the
+step's focus cycle.
 
 The function runs each time the step is shown, because the step's element is
 built again on every show. Unmount in `when.hide` so that each show starts with
-a fresh component.
+a fresh component. Completing or cancelling the tour destroys its steps without
+firing `hide`, so unmount in `when.destroy` too. `updateStepOptions()` on an open
+step rebuilds the element without firing `hide`, which is why `text()` unmounts
+any earlier component first.
 
 Shepherd's own markup around the content is optional. A step without `title`
 and without `cancelIcon` has no header, an empty `buttons` array leaves out the
