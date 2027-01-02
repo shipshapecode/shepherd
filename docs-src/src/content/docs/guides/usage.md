@@ -11,12 +11,7 @@ i.e.
 
 ```js
 import Shepherd from 'shepherd.js';
-import 'shepherd.js/dist/css/shepherd.css';
 ```
-
-`Tour` and `Step` are also named exports, so
-`import { Tour } from 'shepherd.js'` works too. The stylesheet is a separate
-import, and Shepherd logs a warning if it is missing.
 
 First create a new `Tour` instance for your tour:
 
@@ -47,7 +42,7 @@ tour.addStep({
   buttons: [
     {
       text: 'Next',
-      action: 'next'
+      action: tour.next
     }
   ]
 });
@@ -72,12 +67,10 @@ tour.removeStep('example-step');
 
 #### Global Shepherd Object
 
-The package's default export is a single object, `Shepherd`. It does not define a
-`window.Shepherd` global: `shepherd.mjs` is an ES module, so import it, including
-from a `<script type="module">`.
+Shepherd exposes a single object onto the window, `Shepherd`.
 
-That object fires several events to let you link up actions with events occurring
-in _any_ tour:
+That global object fires several events to let you link up actions with events
+occurring in _any_ tour:
 
 ##### Methods
 
@@ -94,6 +87,7 @@ to the instance which fired the event:
 
 - `complete`
 - `cancel`
+- `hide`
 - `show`
 - `start`
 - `active`
@@ -103,7 +97,7 @@ For multiple events, you can use something like:
 
 ```javascript
 ['complete', 'cancel'].forEach((event) =>
-  Shepherd.on(event, () => {
+  shepherd.on(event, () => {
     // some code here
   })
 );
@@ -191,10 +185,9 @@ can be called and ignored, as before.
 
 - `complete`: Triggered when the last step is advanced
 - `cancel`
+- `hide`
 - `show`: Triggered with a hash of the `step` and the `previous` step
 - `start`
-- `active`
-- `inactive`
 
 Steps are instances of the Step object. They are generally created by the
 `Tour::addStep` method, which returns the `Step` instance it created.
@@ -203,13 +196,11 @@ Steps are instances of the Step object. They are generally created by the
 
 ##### Step Options
 
-- `text`: The text in the body of the step. Strings render as HTML, so escape
-  untrusted input. It can be one of four types:
+- `text`: The text in the body of the step. It can be one of three types:
   - HTML string
-  - Array of HTML strings
   - `HTMLElement` object
-  - `Function` to be executed when the step is built. It must return one of the
-    three options above.
+  - `Function` to be executed when the step is built. It must return one the two
+    options above.
 - `title`: The step's title. It becomes an `h3` at the top of the step.
 - `label`: An `aria-label` for the step's dialog element. Use it to give a step
   an accessible name when it has no visible `title` — a step with neither gets
@@ -225,14 +216,14 @@ Steps are instances of the Step object. They are generally created by the
   with properties `element` and `on`.
   - `element`: An element selector string, a DOM element, or a function
     (returning a selector, a DOM element, `null` or `undefined`).
-  - `on`: The optional direction to place the step relative to
+  - `on`: The optional direction to place the Floating UI tooltip relative to
     the element.
     - Possible string values: 'auto', 'auto-start', 'auto-end', 'top',
       'top-start', 'top-end', 'bottom', 'bottom-start', 'bottom-end', 'right',
       'right-start', 'right-end', 'left', 'left-start', 'left-end'
 
 ```js
-tour.addStep({
+const new Step(tour, {
   attachTo: { element: '.some .selector-path', on: 'left' },
   ...moreOptions
 });
@@ -252,9 +243,8 @@ If the element to highlight does not yet exist while instantiating tour steps,
 you may use lazy evaluation by supplying a function to `attachTo.element`. The
 function will be called in the `before-show` phase.
 
-- `beforeShowPromise`: A function that returns a promise. Pass the function, not a
-  promise, which would be ignored. When the promise resolves, the rest of the
-  `show` code for the step will execute. For example:
+- `beforeShowPromise`: A function that returns a promise. When the promise
+  resolves, the rest of the `show` code for the step will execute. For example:
   ```javascript
   beforeShowPromise: function() {
     return new Promise(function(resolve) {
@@ -302,17 +292,15 @@ function will be called in the `before-show` phase.
     returns a string (useful with i18n solutions).
   - `disabled`: A boolean that controls the `disabled` attribute. It can also be
     a function that returns a boolean.
-  - `classes`: Extra classes to apply to the `<button>`
+  - `classes`: Extra classes to apply to the `<a>`
   - `secondary`: A boolean, that when true, adds a `shepherd-button-secondary`
     class to the button
   - `text`: The HTML text of the button. It can also be a function that returns
     a string (useful with i18n solutions).
-  - `action`: What the button does when clicked: the name of a tour method
-    (`'next'`, `'back'`, `'cancel'` or `'complete'`), or a function. A function
-    is automatically bound to the `tour` the step is associated with, so things
-    like `this.next` will work inside the action, but not inside an arrow
-    function. You can use action to skip steps or navigate to specific steps,
-    with something like:
+  - `action`: A function executed when the button is clicked on. It is
+    automatically bound to the `tour` the step is associated with, so things
+    like `this.next` will work inside the action. You can use action to skip
+    steps or navigate to specific steps, with something like:
   ```javascript
     action() {
       return this.show('some_step_name');
@@ -332,6 +320,59 @@ function will be called in the `before-show` phase.
   an event inside the tour, it can be any event fired on any element on the
   page. You can also always manually advance the Tour by calling
   `myTour.next()`.
+  
+  **Conditional Advancing**: You can also specify that the tour should only advance
+  when an input element has a specific value or checked state. This is useful for
+  guiding users through forms:
+  
+  ```javascript
+  // Advance when a specific option is selected
+  {
+    advanceOn: {
+      selector: '.my-form select#country',
+      event: 'change',
+      value: 'united-states'
+    }
+  }
+  
+  // Advance when text input matches a pattern
+  {
+    advanceOn: {
+      selector: '.my-form input#email',
+      event: 'input',
+      value: /^[\w.-]+@[\w.-]+\.\w+$/
+    }
+  }
+  
+  // Advance when checkbox is checked
+  {
+    advanceOn: {
+      selector: '.my-form input#agree',
+      event: 'change',
+      checked: true
+    }
+  }
+  
+  // Multiple valid values
+  {
+    advanceOn: {
+      selector: '.my-form select#title',
+      event: 'change',
+      value: ['mr', 'mrs', 'ms']
+    }
+  }
+  
+  // Custom validation function
+  {
+    advanceOn: {
+      selector: '.my-form input#age',
+      event: 'input',
+      value: (value) => parseInt(value) >= 18
+    }
+  }
+  
+  The `value` property can be a string, RegExp, function, or array of any of these.
+  The `checked` property is for checkbox and radio inputs to check their checked state.
 - `highlightClass`: An extra class to apply to the `attachTo` element when it is
   highlighted (that is, when its step is active). You can then target that
   selector in your CSS.
@@ -342,11 +383,13 @@ function will be called in the `before-show` phase.
 - `modalOverlayOpeningRadius`: An amount of border radius to add around the
   modal overlay opening. It can be either a number or an object with properties
   `{ topLeft, bottomLeft, bottomRight, topRight }`
-- `positionOptions`: How the step is placed against its target: `offset`,
-  `padding`, `strategy` and `flip`. Values from `defaultStepOptions` and the
-  step combine key by key. See
-  [`StepOptionsPosition`](https://docs.shepherdjs.dev/api/step/interfaces/stepoptionsposition/)
-  for each field, and the [cookbook](https://docs.shepherdjs.dev/recipes/cookbook/#offsets) for examples.
+- `floatingUIOptions`: Extra options to pass to
+  [Floating UI](https://floating-ui.com/docs/getting-started). This includes
+  `strategy`, which sets the CSS `position` of the step element and defaults to
+  `'absolute'`. It can be set per-step or on `defaultStepOptions`. See
+  [Floating UI's `strategy` documentation](https://floating-ui.com/docs/computePosition#strategy)
+  for when `'fixed'` is the better choice. Note that steps without an `attachTo`
+  element are always centered with `position: fixed` and ignore `strategy`.
 - `showOn`: A function that, when it returns true, will show the step. If it
   returns false, the step will be skipped.
 - `skipMissingElement`: A boolean. When true, a step whose `attachTo.element`
@@ -386,6 +429,47 @@ when: {
 }
 ```
 
+- `advanceAfter`: A function that returns a promise. When the promise resolves, the
+  tour advances to the next step. This allows for custom conditional logic for
+  advancing that cannot be expressed with `advanceOn` alone.
+  
+  ```javascript
+  // Custom promise-based advancing
+  {
+    advanceAfter() {
+      return new Promise((resolve) => {
+        const input = document.querySelector('.my-input');
+        const checkValue = () => {
+          if (input.value === 'expected-value') {
+            input.removeEventListener('input', checkValue);
+            resolve();
+          }
+        };
+        input.addEventListener('input', checkValue);
+      });
+    }
+  }
+  
+  // Simple promise - auto-advance after 2 seconds
+  {
+    advanceAfter() {
+      return new Promise((resolve) => {
+        setTimeout(resolve, 2000);
+      });
+    }
+  }
+  
+  // With async/await
+  {
+    async advanceAfter() {
+      await waitForCondition();
+    }
+  }
+  ```
+  
+  This is useful when you need more complex logic than what can be expressed with
+  `advanceOn` alone.
+
 ##### Step Methods
 
 - `show()`: Show this step
@@ -393,9 +477,10 @@ when: {
   be shown again later.
 - `cancel()`: Hide this step and trigger the `cancel` event
 - `complete()`: Hide this step and trigger the `complete` event
+- `scrollTo()`: Scroll to this step's element
 - `isOpen()`: Returns true if the step is currently shown
 - `destroy()`: Permanently tear the step down — removes its element from the
-  DOM, stops repositioning it, and triggers the `destroy` event
+  DOM, destroys the Floating UI instance, and triggers the `destroy` event
 - `updateStepOptions(options)`: Merge new options into the step and re-render
   its element in place
 - `getElement()`: Returns the step's element — `undefined` if the step has never
@@ -463,6 +548,173 @@ yourApp.on('some-event', () => {
 });
 ```
 
+### Conditional Advancing for Forms
+
+When guiding users through forms, you often want to ensure they enter specific values
+before advancing. Shepherd provides two ways to handle this:
+
+#### Using `advanceOn` with Conditions
+
+The `advanceOn` option supports conditional advancing based on input values:
+
+```javascript
+// Select dropdown - advance when user selects "Type 1"
+tour.addStep({
+  title: 'Select Type 1',
+  text: 'Please select "Type 1" from the dropdown to continue.',
+  attachTo: {
+    element: '.my-form select#type',
+    on: 'bottom'
+  },
+  advanceOn: {
+    selector: '.my-form select#type',
+    event: 'change',
+    value: 'type-1'
+  }
+});
+
+// Text input - advance when valid email is entered
+tour.addStep({
+  title: 'Enter Your Email',
+  text: 'Please enter a valid email address.',
+  attachTo: {
+    element: '.my-form input#email',
+    on: 'bottom'
+  },
+  advanceOn: {
+    selector: '.my-form input#email',
+    event: 'input',
+    value: /^[\w.-]+@[\w.-]+\.\w+$/
+  }
+});
+
+// Checkbox - advance when user agrees to terms
+tour.addStep({
+  title: 'Accept Terms',
+  text: 'Please check the box to accept the terms and conditions.',
+  attachTo: {
+    element: '.my-form input#accept-terms',
+    on: 'right'
+  },
+  advanceOn: {
+    selector: '.my-form input#accept-terms',
+    event: 'change',
+    checked: true
+  }
+});
+
+// Multiple valid values
+tour.addStep({
+  title: 'Select Country',
+  text: 'Please select your country.',
+  attachTo: {
+    element: '.my-form select#country',
+    on: 'bottom'
+  },
+  advanceOn: {
+    selector: '.my-form select#country',
+    event: 'change',
+    value: ['us', 'ca', 'uk', 'au']
+  }
+});
+
+// Custom validation function
+tour.addStep({
+  title: 'Enter Age',
+  text: 'You must be at least 18 years old.',
+  attachTo: {
+    element: '.my-form input#age',
+    on: 'bottom'
+  },
+  advanceOn: {
+    selector: '.my-form input#age',
+    event: 'input',
+    value: (value) => parseInt(value) >= 18
+  }
+});
+```
+
+**Value Matching Options:**
+- **String**: Exact match (e.g., `value: 'type-1'`)
+- **RegExp**: Pattern match (e.g., `value: /^\d{5}$/` for 5-digit zip code)
+- **Function**: Custom validation receiving `(value: string, element: HTMLElement) => boolean`
+- **Array**: Multiple valid values (e.g., `value: ['us', 'ca', 'mx']`)
+
+**Checked State:**
+- Use `checked: true` or `checked: false` for checkbox and radio inputs
+
+#### Using `advanceAfter` for Custom Logic
+
+For more complex scenarios, use `advanceAfter` with a promise:
+
+```javascript
+// Wait for multiple conditions
+tour.addStep({
+  title: 'Complete Form',
+  text: 'Please fill in all required fields.',
+  advanceAfter() {
+    return new Promise((resolve) => {
+      const nameInput = document.querySelector('.my-form input#name');
+      const emailInput = document.querySelector('.my-form input#email');
+      
+      const checkForm = () => {
+        if (nameInput.value.trim() && emailInput.value.trim()) {
+          nameInput.removeEventListener('input', checkForm);
+          emailInput.removeEventListener('input', checkForm);
+          resolve();
+        }
+      };
+      
+      nameInput.addEventListener('input', checkForm);
+      emailInput.addEventListener('input', checkForm);
+      checkForm(); // Check immediately in case fields are pre-filled
+    });
+  }
+});
+
+// Wait for API validation
+tour.addStep({
+  title: 'Username Availability',
+  text: 'Please enter a username.',
+  attachTo: {
+    element: '.my-form input#username',
+    on: 'bottom'
+  },
+  advanceAfter() {
+    return new Promise((resolve) => {
+      const usernameInput = document.querySelector('.my-form input#username');
+      
+      const checkUsername = async () => {
+        const username = usernameInput.value.trim();
+        if (username.length >= 3) {
+          const isAvailable = await checkUsernameAvailability(username);
+          if (isAvailable) {
+            usernameInput.removeEventListener('input', checkUsername);
+            resolve();
+          }
+        }
+      };
+      
+      usernameInput.addEventListener('input', debounce(checkUsername, 500));
+    });
+  }
+});
+
+// Auto-advance after delay
+tour.addStep({
+  title: 'Review Your Information',
+  text: 'Please review the information you entered.',
+  advanceAfter() {
+    return new Promise((resolve) => {
+      setTimeout(resolve, 5000); // Auto-advance after 5 seconds
+    });
+  }
+});
+```
+
+The `advanceAfter` function gives you complete control over when to advance, making it
+ideal for complex validation logic, API calls, or any custom conditions.
+
 ### 🔼 Displaying Arrows
 
 By default, Shepherd will generate and position an "arrow" element that points
@@ -478,9 +730,8 @@ myTour.addStep({
 ```
 
 You can also provide an options object, to configure the arrow's
-[`padding`](https://docs.shepherdjs.dev/api/step/interfaces/stepoptionsarrow/).
-The padding is the closest the arrow will get to the edge of the step, and only
-applies to `-start` and `-end` placements.
+[padding](https://floating-ui.com/docs/arrow#padding). The padding is the
+closest the arrow will get to the edge of the step.
 
 ```js
 myTour.addStep({
